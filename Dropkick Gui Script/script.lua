@@ -3,13 +3,14 @@ if _G.EmoteFling_GlobalCleanup then
 end
 
 local success, VaporLens = pcall(function()
-    return loadstring(game:HttpGet("https://raw.githubusercontent.com/noicer/vapor-lib/refs/heads/main/vapor.lua"))()
+    return loadstring(game:HttpGet("https://raw.githubusercontent.com/Phnhh8/Dropkick-Gui/refs/heads/main/libnoel.lua"))()
 end)
 
 if not success or not VaporLens then
     warn("EmoteFling | Failed to load Vapor Library")
     return
 end
+local PhnhhLib = VaporLens
 
 -- ============================================================================
 -- SERVICES & STATE
@@ -21,7 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local LocalPlayer = Players.LocalPlayer
 
-local SCRIPT_VERSION = "3.0"
+local SCRIPT_VERSION = "4.0"
 
 local ModuleState = _G.ModuleState or { EmoteFlingActive = false, TurboFlingActive = false }
 _G.ModuleState = ModuleState
@@ -48,6 +49,9 @@ local EmoteFlingConfig = {
     SpinFlingEnabled = false,
     SpinSpeed = 50,
     AirWalkEnabled = false,
+    -- v4.0 New Features Config
+    JumpPower = 50,
+    LowGravityEnabled = false,
 }
 
 local EmoteFlingTrack = nil
@@ -56,6 +60,7 @@ local FIRE_COOLDOWN = 1
 local UI_Loaded = false
 local SavedSafeSpotCFrame = nil
 local AirWalkPart = nil
+local DEFAULT_GRAVITY = workspace.Gravity
 
 local PresetAnimations = {
     ["Dropkick"] = "133566007754001",
@@ -112,6 +117,8 @@ local function SaveConfig()
         SpinFlingEnabled = EmoteFlingConfig.SpinFlingEnabled,
         SpinSpeed = EmoteFlingConfig.SpinSpeed,
         AirWalkEnabled = EmoteFlingConfig.AirWalkEnabled,
+        JumpPower = EmoteFlingConfig.JumpPower,
+        LowGravityEnabled = EmoteFlingConfig.LowGravityEnabled,
         ToggleKey = (EmoteFlingConfig.ToggleKey and typeof(EmoteFlingConfig.ToggleKey) == "EnumItem") and EmoteFlingConfig.ToggleKey.Name or "X",
         QuickFireKey = (EmoteFlingConfig.QuickFireKey and typeof(EmoteFlingConfig.QuickFireKey) == "EnumItem") and EmoteFlingConfig.QuickFireKey.Name or nil,
     }
@@ -156,6 +163,8 @@ local function LoadConfig()
             EmoteFlingConfig.SpinFlingEnabled = config.SpinFlingEnabled or false
             EmoteFlingConfig.SpinSpeed = math.clamp(tonumber(config.SpinSpeed) or 50, 10, 150)
             EmoteFlingConfig.AirWalkEnabled = config.AirWalkEnabled or false
+            EmoteFlingConfig.JumpPower = math.clamp(tonumber(config.JumpPower) or 50, 50, 200)
+            EmoteFlingConfig.LowGravityEnabled = config.LowGravityEnabled or false
             EmoteFlingConfig.FloatingButtonScale = math.clamp(tonumber(config.FloatingButtonScale) or 0.7, 0.5, 3.0)
 
             if config.ToggleKey then
@@ -255,6 +264,24 @@ local function TeleportToSafeSpot()
     ResetCharacterPhysics()
     hrp.CFrame = SavedSafeSpotCFrame
     Notify({ Title = "Safe Spot", Content = "Đã quay về vị trí an toàn.", Duration = 2, Icon = "navigation" })
+end
+
+local function ApplyJumpPower(char)
+    local hum = char and char:FindFirstChildWhichIsA("Humanoid")
+    if hum then
+        pcall(function()
+            hum.UseJumpPower = true
+            hum.JumpPower = EmoteFlingConfig.JumpPower
+        end)
+    end
+end
+
+local function ApplyGravity()
+    if EmoteFlingConfig.LowGravityEnabled then
+        workspace.Gravity = 50
+    else
+        workspace.Gravity = DEFAULT_GRAVITY
+    end
 end
 
 local function EmoteFlingCleanup()
@@ -787,6 +814,36 @@ flingTab:CreateButton({
     end,
 })
 
+-- v4.0 New Features UI
+flingTab:CreateSlider({
+    Name = "Jump Power (v4.0)",
+    Range = { 50, 200 },
+    CurrentValue = EmoteFlingConfig.JumpPower,
+    Callback = function(val)
+        EmoteFlingConfig.JumpPower = val
+        if LocalPlayer.Character then ApplyJumpPower(LocalPlayer.Character) end
+        SaveConfig()
+    end,
+})
+
+flingTab:CreateToggle({
+    Name = "Low Gravity (v4.0)",
+    CurrentValue = EmoteFlingConfig.LowGravityEnabled,
+    Callback = function(state)
+        EmoteFlingConfig.LowGravityEnabled = state
+        ApplyGravity()
+        SaveConfig()
+        if UI_Loaded then
+            Notify({
+                Title = "Low Gravity",
+                Content = state and "Đã bật trọng lực thấp (50)." or "Đã khôi phục trọng lực mặc định.",
+                Duration = 2,
+                Icon = "feather"
+            })
+        end
+    end,
+})
+
 -- ============================================================================
 -- SECTION: GODMODE & ANTI-FALL
 -- ============================================================================
@@ -1126,49 +1183,49 @@ noclipToggle = flingTab:CreateToggle({
 })
 
 -- ============================================================================
--- UI UPDATE LOG 3.0 TAB
+-- UI UPDATE LOG 4.0 TAB
 -- ============================================================================
-local updateLogTab = uiWindow:CreateTab({ Title = "Update Log 3.0", Icon = "file-text" })
+local updateLogTab = uiWindow:CreateTab({ Title = "Update Log 4.0", Icon = "file-text" })
 
-updateLogTab:CreateSection("Version 3.0 Highlights")
+updateLogTab:CreateSection("Version 4.0 Highlights")
 
 updateLogTab:CreateButton({
-    Name = "v3.0: Auto-Enable Anti-Fall Damage",
+    Name = "v4.0: Added Jump Power Slider",
     Callback = function()
         Notify({
-            Title = "Update Log 3.0",
-            Content = "Tự động kích hoạt Anti-Fall Damage ngay khi chạy script.",
+            Title = "Update Log 4.0",
+            Content = "Thêm thanh chỉnh độ cao nhảy (Jump Power: 50-200), tự giữ sau khi respawn.",
             Duration = 3,
-            Icon = "shield"
+            Icon = "arrow-up"
         })
     end,
 })
 
 updateLogTab:CreateButton({
-    Name = "v3.0: Added Spin Fling & Speed",
+    Name = "v4.0: Added Low Gravity Toggle",
     Callback = function()
         Notify({
-            Title = "Update Log 3.0",
-            Content = "Xoay tròn nhân vật khi Fling kèm thanh chỉnh tốc độ xoay (10-150).",
+            Title = "Update Log 4.0",
+            Content = "Thêm chế độ trọng lực thấp (Gravity = 50), tự khôi phục khi tắt script.",
+            Duration = 3,
+            Icon = "feather"
+        })
+    end,
+})
+
+updateLogTab:CreateSection("Previous Changelog (v3.0, v2.0 & v1.x)")
+
+updateLogTab:CreateButton({
+    Name = "v3.0: Auto-Enable Anti-Fall, Spin Fling & Air Walk",
+    Callback = function()
+        Notify({
+            Title = "Changelog v3.0",
+            Content = "Tự động bật Anti-Fall, thêm Spin Fling (10-150) và sàn Walk on Air.",
             Duration = 3,
             Icon = "rotate-cw"
         })
     end,
 })
-
-updateLogTab:CreateButton({
-    Name = "v3.0: Added Walk on Air Platform",
-    Callback = function()
-        Notify({
-            Title = "Update Log 3.0",
-            Content = "Tạo bệ đỡ vô hình dưới chân để đi trên không trung và tránh rơi vực.",
-            Duration = 3,
-            Icon = "layers"
-        })
-    end,
-})
-
-updateLogTab:CreateSection("Previous Changelog (v2.0 & v1.x)")
 
 updateLogTab:CreateButton({
     Name = "v2.0: Safe Spot, Reset Physics & Auto-Stop",
@@ -1203,6 +1260,9 @@ local connCharAdded = LocalPlayer.CharacterAdded:Connect(function(newChar)
         EmoteFlingConfig.Active = false
         Notify({ Title = "Emote Fling", Content = "Interrupted (respawn).", Duration = 2, Icon = "shield-off" })
     end
+    task.defer(function()
+        ApplyJumpPower(newChar)
+    end)
 end)
 RegisterConnection("charAddedConn", connCharAdded)
 
@@ -1217,6 +1277,7 @@ _G.EmoteFling_GlobalCleanup = function()
 
     pcall(function() destroyFloatingButtons() end)
     pcall(function() DestroyAirWalkPart() end)
+    pcall(function() workspace.Gravity = DEFAULT_GRAVITY end)
 
     if EmoteFlingConfig.Active then
         EmoteFlingConfig.Active = false
@@ -1257,6 +1318,11 @@ end
 if EmoteFlingConfig.AirWalkEnabled and not EventConnections["airWalkConn"] then
     OnAirWalkToggle(true, true)
 end
+
+if LocalPlayer.Character then
+    ApplyJumpPower(LocalPlayer.Character)
+end
+ApplyGravity()
 
 if EmoteFlingConfig.FloatingButtonsEnabled and #floatingButtons == 0 then
     createFloatingButtons()
