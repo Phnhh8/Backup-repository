@@ -1,0 +1,38 @@
+local CombatTab = Window:CreateTab({ Title = "Combat" })
+local MoveTab = Window:CreateTab({ Title = "Movement" })
+local DefenseTab = Window:CreateTab({ Title = "Defense" })
+local MiscTab = Window:CreateTab({ Title = "Visual & UI" })
+
+local FlingToggle = CombatTab:CreateToggle({ Name = "Touch Fling", CurrentValue = false, Callback = function(s) hiddenfling = s; if s then ensureFlingLoop() end end })
+CombatTab:CreateToggle({ Name = "Tool Fling", CurrentValue = false, Callback = function(s) toolFlingEnabled = s; if s then ensureFlingLoop() end end })
+CombatTab:CreateToggle({ Name = "Fling All", CurrentValue = false, Callback = function(s)
+	if s then local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"); if h then lastSafeCFrame = h.CFrame end; flingAllEnabled = true; startFlingAllScanner(); ensureFlingLoop()
+	else flingAllEnabled = false; currentAllTarget = nil; task.delay(0.08, function() local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"); if h and lastSafeCFrame then h.CFrame = lastSafeCFrame end end) end
+end })
+CombatTab:CreateInput({ Name = "Target Name", PlaceholderText = "Nhập tên...", Callback = function(t) targetQuery = t end })
+CombatTab:CreateToggle({ Name = "Auto Target Fling", CurrentValue = false, Callback = function(s)
+	if s and findTargetPlayer(targetQuery) then local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"); if h then lastSafeCFrame = h.CFrame end; targetFlingEnabled = true; ensureFlingLoop()
+	else targetFlingEnabled = false; task.delay(0.08, function() local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"); if h and lastSafeCFrame then h.CFrame = lastSafeCFrame end end) end
+end })
+CombatTab:CreateToggle({ Name = "Orbit Target", CurrentValue = false, Callback = function(s) orbitTargetEnabled = s; if s then startOrbitTarget() end end })
+CombatTab:CreateSlider({ Name = "Fling Force", Range = { 5000, 100000 }, Increment = 5000, CurrentValue = 30000, Callback = function(v) flingPower = v end })
+
+MoveTab:CreateToggle({ Name = "Custom Speed/Jump", CurrentValue = false, Callback = function(s) speedEnabled = s; if not s then local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed = 16; h.JumpPower = 50 end end end })
+MoveTab:CreateSlider({ Name = "WalkSpeed", Range = { 16, 250 }, Increment = 2, CurrentValue = 16, Callback = function(v) walkSpeedVal = v end })
+MoveTab:CreateSlider({ Name = "JumpPower", Range = { 50, 300 }, Increment = 5, CurrentValue = 50, Callback = function(v) jumpPowerVal = v end })
+MoveTab:CreateToggle({ Name = "Noclip", CurrentValue = false, Callback = function(s) noclipEnabled = s end })
+MoveTab:CreateToggle({ Name = "Infinite Jump", CurrentValue = false, Callback = function(s) infJumpEnabled = s end })
+MoveTab:CreateToggle({ Name = "Fly", CurrentValue = false, Callback = function(s) flyEnabled = s; if s then startFly() end end })
+MoveTab:CreateSlider({ Name = "Fly Speed", Range = { 20, 200 }, Increment = 5, CurrentValue = 50, Callback = function(v) flySpeed = v end })
+
+DefenseTab:CreateToggle({ Name = "Anti Fling", CurrentValue = false, Callback = function(s) antiFlingEnabled = s; if s then startAntiFling() end end })
+DefenseTab:CreateToggle({ Name = "Anti Void", CurrentValue = false, Callback = function(s) antiVoidEnabled = s; if s then startAntiVoid() end end })
+DefenseTab:CreateToggle({ Name = "Anti Fall Damage", CurrentValue = false, Callback = function(s) antiFallEnabled = s; if s then startAntiFall() end end })
+DefenseTab:CreateToggle({ Name = "Anti AFK", CurrentValue = true, Callback = function(s) antiAfkEnabled = s end })
+
+MiscTab:CreateToggle({ Name = "Player ESP", CurrentValue = false, Callback = function(s) espEnabled = s; updateESP() end })
+MiscTab:CreateKeybind({ Name = "Quick Fling Key", CurrentKeybind = Enum.KeyCode.F, Callback = function(k) flingKey = k end })
+local keyConn = UserInputService.InputBegan:Connect(function(i, gp) if not gp and i.KeyCode == flingKey then local s = not FlingToggle.Get(); FlingToggle:Set(s); hiddenfling = s; if s then ensureFlingLoop() end end end)
+Window:CreateToggleKeybind(MiscTab, { Name = "Toggle Menu Key", CurrentKeybind = Enum.KeyCode.X })
+MiscTab:CreateButton({ Name = "Destroy UI", Callback = function() hiddenfling, targetFlingEnabled, flingAllEnabled, toolFlingEnabled, orbitTargetEnabled, antiFallEnabled, antiFlingEnabled, antiVoidEnabled, noclipEnabled, flyEnabled, espEnabled = false, false, false, false, false, false, false, false, false, false, false; updateESP(); pcall(function() keyConn:Disconnect() end); Window:Destroy() end })
+VaporNoel:Notify({ Title = "Loaded", Content = "Đã tải đủ 4 Tab thành công!", Icon = "check-circle", Duration = 3 })
